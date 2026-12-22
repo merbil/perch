@@ -64,6 +64,8 @@ final class StageController: NSObject, NSWindowDelegate {
         closeScreensaver()
         let window = self.window ?? makeWindow()
         self.window = window
+        // Without its own menu, macOS leaves the previous app's menu bar up, dead to clicks.
+        if NSApp.mainMenu == nil { NSApp.mainMenu = Self.makeMainMenu() }
         NSApp.setActivationPolicy(.regular)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
@@ -91,6 +93,28 @@ final class StageController: NSObject, NSWindowDelegate {
         window.center()
         window.setFrameAutosaveName("PerchStage")
         return window
+    }
+
+    /// The menu bar while Stage is open: Perch (Hide, Quit) and Window (Minimize, Full Screen, Close).
+    private static func makeMainMenu() -> NSMenu {
+        let main = NSMenu()
+        let appMenu = NSMenu(title: "Perch")
+        appMenu.addItem(withTitle: "Hide Perch", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Perch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        let full = windowMenu.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        full.keyEquivalentModifierMask = [.command, .control]
+        windowMenu.addItem(.separator())
+        windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        for menu in [appMenu, windowMenu] {
+            let item = NSMenuItem()
+            item.submenu = menu
+            main.addItem(item)
+        }
+        NSApp.windowsMenu = windowMenu
+        return main
     }
 
     private func stageView(_ state: StageState) -> some View {
